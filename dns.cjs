@@ -32,16 +32,18 @@ async function lookup(host, dns = resolver) {
   return "no_route";
 }
 async function check(rows, resolve = lookup) {
+  const eligible = (row) =>
+    !["invalid_format", "manual_review"].includes(row.decision);
   const domains = new Map();
-  for (const row of rows)
-    if (!["invalid_format", "manual_review"].includes(row.decision))
-      domains.set(row.domain, null);
+  for (const row of rows) if (eligible(row)) domains.set(row.domain, null);
   const queue = domains.keys();
   await Promise.all(
     Array.from({ length: 6 }, async () => {
       for (const host of queue) domains.set(host, await resolve(host));
     }),
   );
-  return rows.map((r) => ({ ...r, dns: domains.get(r.domain) || r.dns }));
+  return rows.map((r) =>
+    eligible(r) ? { ...r, dns: domains.get(r.domain) || r.dns } : r,
+  );
 }
 module.exports = { lookup, check };

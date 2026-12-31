@@ -114,7 +114,7 @@ function analyze(rows) {
     const [local, domain = "", extra] = email.split("@");
     const host = domain.toLowerCase();
     const key = local + "@" + host;
-    const duplicate = seen.get(key);
+    let duplicate;
     const suggestion = typos.get(host) || "";
     const role =
       /^(admin|abuse|postmaster|support|info|sales|contact|help|office)(\+.*)?$/i.test(
@@ -137,10 +137,15 @@ function analyze(rows) {
         .some((s) => !s || /[^a-zA-Z0-9!#$%&'*+\/=?^_\x60{|}~-]/.test(s))
     )
       decision = "invalid_format";
-    else if (duplicate) decision = "duplicate";
-    else if (suggestion) decision = "check_spelling";
-    else if (role) decision = "role_address";
-    if (!duplicate) seen.set(key, i + 2);
+    else {
+      duplicate = seen.get(key);
+      if (duplicate) decision = "duplicate";
+      else {
+        seen.set(key, i + 2);
+        if (suggestion) decision = "check_spelling";
+        else if (role) decision = "role_address";
+      }
+    }
     return {
       record: i + 2,
       email,

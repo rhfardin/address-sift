@@ -108,3 +108,25 @@ test("one query per domain", async () => {
   );
   eq(calls, ["x.org"]);
 });
+test("malformed rows never shadow valid addresses or inherit their route", async () => {
+  const rows = data(
+    "lee@example.org@extra\nlee@example.org\nlee@example.org@\nlee@EXAMPLE.ORG",
+  );
+  eq(
+    rows.map((r) => [r.decision, r.first_record]),
+    [
+      ["invalid_format", ""],
+      ["syntax_ok", ""],
+      ["invalid_format", ""],
+      ["duplicate", 3],
+    ],
+  );
+  const checked = await require("./dns.cjs").check(
+    rows,
+    async () => "mx_present",
+  );
+  eq(
+    checked.map((r) => r.dns),
+    ["unchecked", "mx_present", "unchecked", "mx_present"],
+  );
+});
